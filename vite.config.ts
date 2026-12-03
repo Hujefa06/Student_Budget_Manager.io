@@ -52,6 +52,7 @@ export default defineConfig(({ command }) => {
           ],
         },
         workbox: {
+          cacheId: 'spendwise-v2',
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
