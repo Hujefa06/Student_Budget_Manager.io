@@ -97,8 +97,19 @@ export const NAV_ITEMS: readonly {
   { id: 'settings', label: 'Settings', shortLabel: 'Settings' },
 ];
 
+export const PROTECTED_PAGES: readonly AppPage[] = [
+  'dashboard',
+  'add-expense',
+  'history',
+  'budget',
+  'goals',
+  'analytics',
+  'settings',
+] as const;
+
 export const PAGE_HASH_MAP: Record<AppPage, string> = {
   landing: '#home',
+  auth: '#login',
   dashboard: '#dashboard',
   'add-expense': '#add-expense',
   history: '#history',

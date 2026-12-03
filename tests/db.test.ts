@@ -13,9 +13,11 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
   it('persists adding, editing, and deleting expenses and income across simulated reload', async () => {
     const db = await import('../src/db/database');
     const nowIso = '2026-12-03T14:00:00.000Z';
+    const incId = '11111111-1111-4111-a111-111111111111';
+    const expId = '22222222-2222-4222-a222-222222222222';
 
     const incomeTx: Transaction = {
-      id: 'tx-inc-1',
+      id: incId,
       type: 'income',
       description: 'Merit Scholarship',
       amount: 15000,
@@ -28,7 +30,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     };
 
     const expenseTx: Transaction = {
-      id: 'tx-exp-1',
+      id: expId,
       type: 'expense',
       description: 'Hostel Mess',
       amount: 4200,
@@ -59,7 +61,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     const dbAfterRefresh = await import('../src/db/database');
     list = await dbAfterRefresh.getAllTransactions();
     expect(list).toHaveLength(2);
-    const edited = list.find((t) => t.id === 'tx-exp-1');
+    const edited = list.find((t) => t.id === expId);
     expect(edited?.amount).toBe(4500);
 
     const summary = computeDashboardSummary(list, [], [], '2026-12');
@@ -68,16 +70,17 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     expect(summary.monthlyExpenses).toBe(4500);
 
     // Delete expense and verify removal + sync queue tracking
-    await dbAfterRefresh.deleteTransactionById('tx-exp-1');
+    await dbAfterRefresh.deleteTransactionById(expId);
     list = await dbAfterRefresh.getAllTransactions();
     expect(list).toHaveLength(1);
-    expect(list[0].id).toBe('tx-inc-1');
+    expect(list[0].id).toBe(incId);
     expect(await dbAfterRefresh.getPendingSyncCount()).toBeGreaterThanOrEqual(2);
   });
 
   it('persists monthly budgets, savings goals, and settings across refresh', async () => {
     const db = await import('../src/db/database');
     const nowIso = '2026-12-03T14:00:00.000Z';
+    const goalId = '33333333-3333-4333-a333-333333333333';
 
     const budget: MonthlyBudget = {
       id: '2026-12',
@@ -99,7 +102,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     };
 
     const goal: SavingsGoal = {
-      id: 'goal-1',
+      id: goalId,
       title: 'Laptop Upgrade',
       targetAmount: 40000,
       currentAmount: 10000,
@@ -145,7 +148,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
 
     // Verify budget alert calculation against reloaded budget
     await dbReloaded.upsertTransaction({
-      id: 'tx-food-warn',
+      id: '44444444-4444-4444-a444-444444444444',
       type: 'expense',
       description: 'Canteen Meals',
       amount: 3500,
@@ -162,17 +165,20 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     expect(alerts.some((a) => a.scope === 'Food' && a.severity === 'warning')).toBe(true);
 
     // Delete savings goal and verify removal
-    await dbReloaded.deleteSavingsGoalById('goal-1');
+    await dbReloaded.deleteSavingsGoalById(goalId);
     expect(await dbReloaded.getAllSavingsGoals()).toHaveLength(0);
   });
 
   it('supports transaction history search, category, type, and date filtering', async () => {
     const db = await import('../src/db/database');
     const nowIso = '2026-12-03T14:00:00.000Z';
+    const id1 = '55555555-5555-4555-a555-555555555551';
+    const id2 = '55555555-5555-4555-a555-555555555552';
+    const id3 = '55555555-5555-4555-a555-555555555553';
 
     await db.bulkUpsertTransactions([
       {
-        id: 'f1',
+        id: id1,
         type: 'expense',
         description: 'Metro Card Recharge',
         amount: 600,
@@ -184,7 +190,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
         syncStatus: 'local',
       },
       {
-        id: 'f2',
+        id: id2,
         type: 'income',
         description: 'Freelance UI Sprint',
         amount: 5000,
@@ -196,7 +202,7 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
         syncStatus: 'local',
       },
       {
-        id: 'f3',
+        id: id3,
         type: 'expense',
         description: 'Mess Tiffin',
         amount: 3200,
@@ -220,6 +226,6 @@ describe('IndexedDB Persistence & Full CRUD Flows', () => {
     );
 
     expect(filtered).toHaveLength(1);
-    expect(filtered[0].id).toBe('f3');
+    expect(filtered[0].id).toBe(id3);
   });
 });

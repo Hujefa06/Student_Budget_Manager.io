@@ -1,15 +1,20 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertCircle,
   Cloud,
+  CloudCheck,
   Database,
   Download,
   HardDrive,
+  LogIn,
+  LogOut,
   Moon,
   RefreshCw,
   Save,
   Sun,
   Trash2,
   Upload,
+  User,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -28,9 +33,20 @@ export const SettingsPage: React.FC = () => {
     budgets,
     savingsGoals,
     pendingSyncCount,
+    guestRecordsCount,
     isOnline,
+    isSupabaseConfigured,
+    user,
+    profile,
+    syncStatus,
+    lastSyncAt,
+    syncError,
+    openAuthModal,
+    signOut,
+    updateProfileName,
+    triggerSync,
+    migrateGuestDataToAccount,
     importTransactions,
-    loadSampleData,
     resetAllData,
     restoreBackup,
     pushToast,
@@ -38,7 +54,9 @@ export const SettingsPage: React.FC = () => {
 
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
-  const [studentName, setStudentName] = useState(settings.studentName);
+  const [studentName, setStudentName] = useState(
+    profile?.fullName || settings.studentName
+  );
   const [institution, setInstitution] = useState(settings.institution);
   const [warningThreshold, setWarningThreshold] = useState(String(settings.warningThreshold));
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
@@ -49,15 +67,29 @@ export const SettingsPage: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const thresholdNum = Math.min(99, Math.max(50, Number(warningThreshold) || 80));
+    const trimmedName = studentName.trim() || 'Student';
     await updateSettings({
-      studentName: studentName.trim() || 'Student',
+      studentName: trimmedName,
       institution: institution.trim() || 'University Campus',
       warningThreshold: thresholdNum,
     });
+    if (user && isSupabaseConfigured && isOnline) {
+      const res = await updateProfileName(trimmedName);
+      if (res.error) {
+        pushToast({
+          title: 'Local preferences saved; cloud profile update failed',
+          description: res.error,
+          variant: 'warning',
+        });
+        return;
+      }
+    }
     setWarningThreshold(String(thresholdNum));
     pushToast({
-      title: 'Settings saved locally',
-      description: 'Preferences persisted in IndexedDB.',
+      title: 'Profile & preferences saved',
+      description: user
+        ? 'Updated locally and synced to your Supabase profile.'
+        : 'Saved locally in IndexedDB.',
       variant: 'success',
     });
   };
@@ -80,10 +112,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleExportCSV = () => {
     if (transactions.length === 0) {
-      pushToast({
-        title: 'No transactions to export',
-        variant: 'warning',
-      });
+      pushToast({ title: 'No transactions to export', variant: 'warning' });
       return;
     }
     const csv = exportTransactionsToCSV(transactions);
@@ -177,34 +206,131 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleLoadSample = async () => {
-    await loadSampleData();
-    pushToast({
-      title: 'Sample student dataset loaded',
-      description: 'Sample transactions, budgets, and goals added locally.',
-      variant: 'success',
-    });
-  };
-
   const handleConfirmClear = async () => {
     await resetAllData();
     setConfirmClearOpen(false);
     pushToast({
-      title: 'All local data cleared',
-      description: 'Transactions, budgets, and savings goals have been wiped from IndexedDB.',
+      title: 'Local workspace cleared',
+      description: 'Local IndexedDB records for the active workspace were cleared.',
       variant: 'info',
     });
   };
+
+  const syncLabelMap = {
+    online: 'Online (Local Mode)',
+    offline: 'Offline (Queued Locally)',
+    syncing: 'Syncing with Supabase...',
+    synced: 'Synced with Supabase',
+    sync_failed: 'Sync Failed',
+  } as const;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-primary-theme text-2xl font-extrabold tracking-tight sm:text-3xl">
-          Settings & Offline Vault
+          Settings, Account & Sync Vault
         </h1>
         <p className="text-muted-theme mt-1 text-sm">
-          Customize theme, currency, alerts, CSV/JSON backups, and PWA offline storage.
+          Manage your Supabase cloud account, offline synchronization, theme, currency, and backups.
         </p>
+      </div>
+
+      {/* Cloud Account & Sync Status Card */}
+      <div className="glass-panel rounded-2xl p-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+              {user ? <CloudCheck className="h-5 w-5" /> : <User className="h-5 w-5" />}
+            </span>
+            <div>
+              <h2 className="text-primary-theme text-base font-bold">
+                {user
+                  ? `Signed in as ${profile?.fullName || user.email}`
+                  : 'Student Cloud Account (Supabase)'}
+              </h2>
+              <p className="text-muted-theme mt-0.5 text-xs">
+                {user
+                  ? `${user.email} • Status: ${syncLabelMap[syncStatus]}${
+                      lastSyncAt ? ` • Last synced ${new Date(lastSyncAt).toLocaleTimeString()}` : ''
+                    }`
+                  : isSupabaseConfigured
+                  ? 'Sign in or register to back up and synchronize your data across devices.'
+                  : 'Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to enable cloud sync.'}
+              </p>
+              {syncError && (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs text-rose-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {syncError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  disabled={!isOnline || syncStatus === 'syncing'}
+                  onClick={() => void triggerSync()}
+                  className="glass-panel text-primary-theme inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition hover:border-cyan-400/45 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  Sync Now ({pendingSyncCount} pending)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('update-password')}
+                  className="glass-panel text-secondary-theme rounded-xl px-3.5 py-2 text-xs font-semibold"
+                >
+                  Change Password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="btn-primary-gradient inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  Sign In / Register
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('reset')}
+                  className="glass-panel text-secondary-theme rounded-xl px-3.5 py-2 text-xs font-semibold"
+                >
+                  Reset Password
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {user && guestRecordsCount > 0 && (
+          <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 sm:flex-row sm:items-center">
+            <p className="text-secondary-theme text-xs">
+              Found <strong className="text-primary-theme">{guestRecordsCount}</strong> offline
+              guest record(s) on this device. Move them into your cloud account?
+            </p>
+            <button
+              type="button"
+              onClick={() => void migrateGuestDataToAccount()}
+              className="btn-primary-gradient shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold"
+            >
+              Move & Sync Local Records
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -278,7 +404,7 @@ export const SettingsPage: React.FC = () => {
                   htmlFor="student-name"
                   className="text-secondary-theme mb-1 block text-xs font-semibold"
                 >
-                  Student Name
+                  Full Name
                 </label>
                 <input
                   id="student-name"
@@ -378,11 +504,13 @@ export const SettingsPage: React.FC = () => {
             <div className="mt-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3.5 text-xs">
               <div className="flex items-center gap-2 font-semibold text-cyan-300">
                 <Cloud className="h-4 w-4" />
-                <span>Future Supabase Sync Ready ({pendingSyncCount} local mutations queued)</span>
+                <span>
+                  {syncLabelMap[syncStatus]} • {pendingSyncCount} queued mutation(s)
+                </span>
               </div>
               <p className="text-muted-theme mt-1 leading-relaxed">
-                Every record stores `createdAt`, `updatedAt`, and `syncStatus` metadata so cloud
-                sync can connect cleanly in Part 3 without changing your offline experience.
+                Offline additions, edits, and deletions are queued in IndexedDB and synced
+                automatically with Supabase when your connection returns.
               </p>
             </div>
 
@@ -462,21 +590,14 @@ export const SettingsPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/15 pt-4">
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
-              >
-                Load Student Sample Data
-              </button>
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-500/15 pt-4">
               <button
                 type="button"
                 onClick={() => setConfirmClearOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Clear All Local Data
+                Clear Local Workspace
               </button>
             </div>
           </div>
@@ -485,9 +606,9 @@ export const SettingsPage: React.FC = () => {
 
       <ConfirmModal
         open={confirmClearOpen}
-        title="Clear All Local Data"
-        description="This will permanently erase all transactions, monthly budgets, and savings goals stored in IndexedDB on this device. Export a backup first if needed."
-        confirmLabel="Erase Everything"
+        title="Clear Local Workspace"
+        description="This removes locally stored transactions, budgets, and goals for the current workspace on this device. Cloud records already saved in Supabase remain untouched."
+        confirmLabel="Clear Local Data"
         onConfirm={handleConfirmClear}
         onCancel={() => setConfirmClearOpen(false)}
       />

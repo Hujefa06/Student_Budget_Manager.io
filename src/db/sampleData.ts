@@ -1,4 +1,5 @@
 import type { MonthlyBudget, SavingsGoal, Transaction } from '../types/finance';
+import { deterministicUuid } from '../utils/format';
 
 function formatYMD(date: Date): string {
   const y = date.getFullYear();
@@ -182,7 +183,7 @@ export function buildSampleStudentDataset(): {
 
   const transactions: Transaction[] = rawTransactions.map((item, idx) => ({
     ...item,
-    id: `sample-tx-${idx + 1}`,
+    id: deterministicUuid(`sample-tx-${idx + 1}`),
     createdAt: nowIso,
     updatedAt: nowIso,
     syncStatus: 'local',
@@ -233,7 +234,7 @@ export function buildSampleStudentDataset(): {
 
   const goals: SavingsGoal[] = [
     {
-      id: 'sample-goal-1',
+      id: deterministicUuid('sample-goal-1'),
       title: 'Laptop Upgrade Fund',
       targetAmount: 45000,
       currentAmount: 28500,
@@ -245,7 +246,7 @@ export function buildSampleStudentDataset(): {
       syncStatus: 'local',
     },
     {
-      id: 'sample-goal-2',
+      id: deterministicUuid('sample-goal-2'),
       title: 'Emergency Student Reserve',
       targetAmount: 15000,
       currentAmount: 11200,
@@ -257,7 +258,7 @@ export function buildSampleStudentDataset(): {
       syncStatus: 'local',
     },
     {
-      id: 'sample-goal-3',
+      id: deterministicUuid('sample-goal-3'),
       title: 'Hackathon & Tech Trip',
       targetAmount: 8000,
       currentAmount: 5400,

@@ -4,7 +4,6 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  Database,
   Edit3,
   PiggyBank,
   PlusCircle,
@@ -42,7 +41,6 @@ export const DashboardPage: React.FC = () => {
     navigate,
     setEditingTransaction,
     removeTransaction,
-    loadSampleData,
     pushToast,
   } = useFinance();
 
@@ -107,15 +105,6 @@ export const DashboardPage: React.FC = () => {
       variant: 'info',
     });
     setDeleteTarget(null);
-  };
-
-  const handleLoadSample = async () => {
-    await loadSampleData();
-    pushToast({
-      title: 'Student sample data loaded',
-      description: 'All charts and budgets are now populated from local IndexedDB records.',
-      variant: 'success',
-    });
   };
 
   const hasBudgetSet = summary.monthlyBudgetLimit > 0;
@@ -228,11 +217,11 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div>
                 <h2 className="text-primary-theme text-base font-bold">
-                  Welcome to Spend Wise! Your offline vault is ready.
+                  Welcome to Spend Wise! Your personal vault is ready.
                 </h2>
                 <p className="text-muted-theme mt-1 text-sm">
-                  Start by logging your own first income or expense, or load realistic sample
-                  student data to preview all charts and budget alerts immediately.
+                  Start by logging your first income or expense, or set up your monthly budget limits.
+                  All numbers shown here reflect only your real saved records.
                 </p>
               </div>
             </div>
@@ -249,11 +238,10 @@ export const DashboardPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handleLoadSample}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+                onClick={() => navigate('budget')}
+                className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
               >
-                <Database className="h-3.5 w-3.5" />
-                Load Student Sample Data
+                Plan Monthly Budget
               </button>
             </div>
           </div>

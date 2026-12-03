@@ -21,12 +21,15 @@ export type TransactionType = 'expense' | 'income';
 
 export type SyncStatus = 'local' | 'pending' | 'synced';
 
+export type SyncEngineStatus = 'online' | 'offline' | 'syncing' | 'synced' | 'sync_failed';
+
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CAD' | 'AUD';
 
 export type ThemeMode = 'dark' | 'light';
 
 export type AppPage =
   | 'landing'
+  | 'auth'
   | 'dashboard'
   | 'add-expense'
   | 'history'
@@ -35,7 +38,15 @@ export type AppPage =
   | 'analytics'
   | 'settings';
 
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+}
+
 export interface SyncMetadata {
+  ownerId?: string;
   createdAt: string;
   updatedAt: string;
   syncStatus: SyncStatus;
@@ -53,7 +64,7 @@ export interface Transaction extends SyncMetadata {
 }
 
 export interface MonthlyBudget extends SyncMetadata {
-  id: string; // YYYY-MM
+  id: string; // YYYY-MM (local key)
   month: string; // YYYY-MM
   overallLimit: number;
   categoryLimits: Record<ExpenseCategory, number>;
@@ -75,17 +86,19 @@ export interface AppSettings {
   institution: string;
   currency: CurrencyCode;
   theme: ThemeMode;
-  warningThreshold: number; // e.g., 80 (%)
+  warningThreshold: number;
   updatedAt: string;
   syncStatus: SyncStatus;
 }
 
 export interface SyncQueueItem {
   id: string;
-  entityType: 'transaction' | 'budget' | 'savings_goal' | 'settings';
+  ownerId: string;
+  entityType: 'transaction' | 'budget' | 'savings_goal';
   entityId: string;
   operation: 'upsert' | 'delete';
   timestamp: string;
+  lastError?: string;
 }
 
 export interface ToastMessage {

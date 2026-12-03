@@ -164,7 +164,7 @@ export function parseAndValidateCSV(csvText: string): CsvImportResult {
       allowedCats.find((c) => c.toLowerCase() === rawCategory.toLowerCase()) ?? 'Other';
 
     validTransactions.push({
-      id: rawId || generateId('csv'),
+      id: rawId || generateId(),
       type,
       description: description.slice(0, 100),
       amount: Math.round(amount * 100) / 100,

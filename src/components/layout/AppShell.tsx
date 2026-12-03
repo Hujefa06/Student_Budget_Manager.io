@@ -1,24 +1,32 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
   BarChart3,
   Calendar,
+  CloudCheck,
   Download,
   History,
   Home,
   LayoutDashboard,
+  Lock,
+  LogIn,
+  LogOut,
   Menu,
   Moon,
   PieChart,
   PlusCircle,
+  RefreshCw,
   Settings,
   Sun,
   Target,
+  User,
+  UserPlus,
   Wallet,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
-import { CURRENCIES, NAV_ITEMS } from '../../constants/finance';
+import { CURRENCIES, NAV_ITEMS, PROTECTED_PAGES } from '../../constants/finance';
 import { useFinance } from '../../context/useFinance';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import type { AppPage } from '../../types/finance';
@@ -26,6 +34,7 @@ import { formatMonthLabel } from '../../utils/format';
 
 const PAGE_ICONS: Record<AppPage, React.ComponentType<{ className?: string }>> = {
   landing: Home,
+  auth: LogIn,
   dashboard: LayoutDashboard,
   'add-expense': PlusCircle,
   history: History,
@@ -42,6 +51,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     activePage,
     navigate,
     isOnline,
+    syncStatus,
+    pendingSyncCount,
+    user,
+    profile,
+    openAuthModal,
+    signOut,
+    triggerSync,
     selectedMonth,
     setSelectedMonth,
     settings,
@@ -80,7 +96,71 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
   };
 
+  const renderSyncPill = () => {
+    if (!isOnline || syncStatus === 'offline') {
+      return (
+        <div
+          title="Offline — Changes saved locally in IndexedDB and queued for sync"
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300"
+        >
+          <WifiOff className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">
+            Offline{pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
+          </span>
+        </div>
+      );
+    }
+
+    if (user && syncStatus === 'syncing') {
+      return (
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-1 text-xs font-semibold text-cyan-300">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          <span className="hidden sm:inline">Syncing</span>
+        </div>
+      );
+    }
+
+    if (user && syncStatus === 'sync_failed') {
+      return (
+        <button
+          type="button"
+          onClick={() => void triggerSync()}
+          title="Sync failed — click to retry"
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/25"
+        >
+          <AlertCircle className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Sync failed</span>
+        </button>
+      );
+    }
+
+    if (user && syncStatus === 'synced') {
+      return (
+        <button
+          type="button"
+          onClick={() => void triggerSync()}
+          title="Online & synced with Supabase — click to refresh"
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+        >
+          <CloudCheck className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Synced</span>
+        </button>
+      );
+    }
+
+    return (
+      <div
+        title="Online — IndexedDB local vault active"
+        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400"
+      >
+        <Wifi className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Online</span>
+      </div>
+    );
+  };
+
   const currencyMeta = CURRENCIES[settings.currency];
+  const displayName = profile?.fullName || (user?.user_metadata?.full_name as string | undefined) || user?.email || '';
 
   return (
     <div className="relative flex min-h-screen flex-col lg:flex-row">
@@ -108,46 +188,78 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {NAV_ITEMS.map((item) => {
             const Icon = PAGE_ICONS[item.id];
             const isActive = activePage === item.id;
+            const locked = !user && PROTECTED_PAGES.includes(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all ${
+                className={`group flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all ${
                   isActive
                     ? 'btn-primary-gradient text-white'
                     : 'text-secondary-theme hover:bg-slate-500/12 hover:text-primary-theme'
                 }`}
               >
-                <Icon
-                  className={`h-4.5 w-4.5 transition-transform group-hover:scale-110 ${
-                    isActive ? 'text-white' : 'text-cyan-400'
-                  }`}
-                />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3">
+                  <Icon
+                    className={`h-4.5 w-4.5 transition-transform group-hover:scale-110 ${
+                      isActive ? 'text-white' : 'text-cyan-400'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {locked && <Lock className="text-muted-theme h-3.5 w-3.5 opacity-70" />}
               </button>
             );
           })}
         </nav>
 
-        {/* Offline / Sync Readiness Footer */}
-        <div className="mt-4 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-primary-theme text-xs font-semibold">Storage Mode</span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                isOnline
-                  ? 'bg-emerald-500/15 text-emerald-400'
-                  : 'bg-amber-500/15 text-amber-400'
-              }`}
-            >
-              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {isOnline ? 'Online' : 'Offline'}
-            </span>
-          </div>
-          <p className="text-muted-theme mt-1.5 text-[11px] leading-relaxed">
-            IndexedDB offline vault active. All edits persist locally across refreshes.
-          </p>
+        {/* Account & Sync Footer */}
+        <div className="mt-4 space-y-2.5 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-3.5">
+          {user ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/20 text-cyan-300">
+                    <User className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-primary-theme truncate text-xs font-bold">{displayName}</p>
+                    <p className="text-muted-theme truncate text-[10px]">{user.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="text-muted-theme hover:text-rose-400 rounded-lg p-1.5 transition"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-muted-theme text-[11px]">
+                {pendingSyncCount > 0
+                  ? `${pendingSyncCount} pending change(s) queued`
+                  : 'Cloud + IndexedDB protected'}
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-primary-theme text-xs font-semibold">Cloud Sync</span>
+                <span className="text-muted-theme text-[11px]">Local Guest</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="btn-primary-gradient inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Sign In / Register
+              </button>
+            </>
+          )}
         </div>
       </aside>
 
@@ -201,22 +313,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* Online / Offline Indicator */}
-              <div
-                title={
-                  isOnline
-                    ? 'Connected — Offline vault also active'
-                    : 'Offline mode — Changes saved safely to IndexedDB'
-                }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                  isOnline
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                    : 'border-amber-500/35 bg-amber-500/15 text-amber-400'
-                }`}
-              >
-                {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{isOnline ? 'Online' : 'Offline Mode'}</span>
-              </div>
+              {renderSyncPill()}
 
               {/* Currency Pill */}
               <button
@@ -228,6 +325,37 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <span className="text-cyan-400">{currencyMeta.symbol}</span>
                 <span>{currencyMeta.code}</span>
               </button>
+
+              {/* Auth Quick Buttons */}
+              {!user ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('login')}
+                    className="text-secondary-theme hover:text-primary-theme inline-flex items-center gap-1.5 rounded-xl border border-slate-500/25 px-3 py-1.5 text-xs font-semibold transition hover:border-cyan-400/40"
+                  >
+                    <LogIn className="h-3.5 w-3.5 text-cyan-400" />
+                    <span>Login</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('register')}
+                    className="btn-primary-gradient hidden items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold sm:inline-flex"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Sign Up</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('settings')}
+                  className="text-secondary-theme hover:text-primary-theme hidden items-center gap-1.5 rounded-xl border border-slate-500/25 px-3 py-1.5 text-xs font-semibold transition hover:border-cyan-400/40 sm:inline-flex"
+                >
+                  <User className="h-3.5 w-3.5 text-cyan-400" />
+                  <span className="max-w-[110px] truncate">{displayName}</span>
+                </button>
+              )}
 
               {/* PWA Install */}
               {canInstall && (
@@ -339,6 +467,34 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 );
               })}
             </nav>
+
+            <div className="border-t border-slate-500/20 pt-3">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 py-2.5 text-xs font-bold text-rose-300"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out ({displayName})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('login');
+                  }}
+                  className="btn-primary-gradient flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Sign In / Register
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

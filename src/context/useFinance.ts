@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { User } from '@supabase/supabase-js';
 import type {
   AppPage,
   AppSettings,
@@ -6,10 +7,14 @@ import type {
   ExpenseCategory,
   MonthlyBudget,
   SavingsGoal,
+  SyncEngineStatus,
   ToastMessage,
   Transaction,
   TransactionType,
+  UserProfile,
 } from '../types/finance';
+
+export type AuthModalMode = 'login' | 'register' | 'reset' | 'update-password';
 
 export interface TransactionInput {
   type: TransactionType;
@@ -32,7 +37,27 @@ export interface GoalInput {
 export interface FinanceContextValue {
   isHydrating: boolean;
   isOnline: boolean;
+  isSupabaseConfigured: boolean;
+  user: User | null;
+  profile: UserProfile | null;
+  syncStatus: SyncEngineStatus;
+  lastSyncAt: string | null;
+  syncError: string | null;
   pendingSyncCount: number;
+  guestRecordsCount: number;
+  authModalOpen: boolean;
+  authModalMode: AuthModalMode;
+  intendedPage: AppPage | null;
+  openAuthModal: (mode?: AuthModalMode) => void;
+  closeAuthModal: () => void;
+  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUp: (fullName: string, email: string, password: string) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
+  signOut: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
+  updateAccountPassword: (newPassword: string) => Promise<{ error: string | null }>;
+  updateProfileName: (fullName: string) => Promise<{ error: string | null }>;
+  triggerSync: () => Promise<void>;
+  migrateGuestDataToAccount: () => Promise<void>;
   activePage: AppPage;
   navigate: (page: AppPage) => void;
   selectedMonth: string;

@@ -14,17 +14,29 @@
   7. **Analytics & Reports** — Interactive Recharts visualizations (Expense Category Pie, Monthly Spending Bar, Income vs Expense Area, Savings Progress Bar), deterministic Smart Spending Insights, and printable monthly reports.
   8. **Settings** — Dark (Deep Navy) & Light (Frost) themes, multi-currency switcher (**INR ₹** default + USD, EUR, GBP, JPY, CAD, AUD), student profile, JSON full backup/restore, and PWA/offline diagnostics.
 
-- **Offline-First Architecture**:
-  - Persistent local storage via **IndexedDB** (`spendwise_db`) for transactions, budgets, savings goals, settings, and a future-ready `sync_queue` store.
+- **Offline-First & Cloud Sync Architecture**:
+  - Persistent local storage via **IndexedDB** (`spendwise_db`) for transactions, budgets, savings goals, settings, and an offline `sync_queue` isolated per authenticated user.
+  - **Supabase Integration**: Authentication (sign up, sign in, logout, password reset), PostgreSQL persistence (`profiles`, `transactions`, `budgets`, `savings_goals`), Row Level Security (`auth.uid()`), and automatic online/offline synchronization.
   - Installable **PWA** powered by `vite-plugin-pwa` (Workbox service worker caching app shell & static assets).
-  - Live **Online / Offline** status indicator in the header and sidebar.
+  - Live **Online / Offline / Syncing / Synced / Sync failed** status indicator in the header.
 
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript, Vite 8
 - **Styling**: Tailwind CSS v4 (glassmorphism, 3D tilt cards, dark/light themes)
 - **Charts & Icons**: Recharts, Lucide React
+- **Backend & Auth**: Supabase (`@supabase/supabase-js`, PostgreSQL + RLS)
 - **Offline Storage & PWA**: Native IndexedDB wrapper + `vite-plugin-pwa`
+
+## Supabase Setup
+
+1. Copy `.env.example` to `.env` (never commit `.env`):
+   ```bash
+   cp .env.example .env
+   ```
+2. Add your Supabase Project URL (`VITE_SUPABASE_URL`) and Anon/Publishable Key (`VITE_SUPABASE_ANON_KEY`).
+3. Run [`supabase/schema.sql`](supabase/schema.sql) in your Supabase **SQL Editor** to create tables, indexes, triggers, grants, and Row Level Security policies.
+4. For GitHub Pages deployment, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as **Repository Secrets** in GitHub (`Settings -> Secrets and variables -> Actions`).
 
 ## Running Locally
 
